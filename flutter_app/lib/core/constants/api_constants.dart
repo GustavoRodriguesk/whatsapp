@@ -5,7 +5,7 @@ class ApiConstants {
   /// ou alterando o valor padrao abaixo / na tela de Configuracoes do app.
   static const String defaultBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://127.0.0.1:8088',
+    defaultValue: 'https://whatsapp-cb45.onrender.com',
   );
 
   /// Namespace opcional para isolar sessoes ao testar duas instancias no mesmo computador.
