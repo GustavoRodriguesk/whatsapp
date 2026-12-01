@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -115,13 +114,15 @@ class ApiClient {
       throw ApiException(
         message: 'Tempo limite excedido ao conectar com o servidor (${uri.host}).',
       );
-    } on SocketException {
-      throw ApiException(
-        message: 'Sem conexao com o servidor. Verifique sua internet ou URL da API.',
-      );
+    } on ApiException {
+      rethrow;
     } on http.ClientException catch (e) {
       throw ApiException(
         message: 'Falha de comunicacao com a API: ${e.message}',
+      );
+    } catch (e) {
+      throw ApiException(
+        message: 'Sem conexao com o servidor. Verifique sua internet ou URL da API.',
       );
     }
   }
