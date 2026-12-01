@@ -1,0 +1,27 @@
+{
+  "name": "verdechat/whatsapp-clone-backend",
+  "description": "REST API em PHP 8.2+ com PDO/MySQL para aplicativo de mensagens instantaneas em Flutter",
+  "type": "project",
+  "license": "MIT",
+  "require": {
+    "php": ">=8.2",
+    "ext-pdo": "*",
+    "ext-pdo_mysql": "*",
+    "ext-json": "*",
+    "ext-mbstring": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "App\\Config\\": "src/config/",
+      "App\\Controllers\\": "src/controllers/",
+      "App\\Middleware\\": "src/middleware/",
+      "App\\Services\\": "src/services/",
+      "App\\Repositories\\": "src/repositories/",
+      "App\\Support\\": "src/support/"
+    }
+  },
+  "config": {
+    "optimize-autoloader": true,
+    "sort-packages": true
+  }
+}
