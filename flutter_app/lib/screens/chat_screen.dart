@@ -8,6 +8,7 @@ import '../models/message_model.dart';
 import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
+import '../widgets/chat_wallpaper.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/user_avatar.dart';
 
@@ -26,12 +27,28 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
+  static const _quickEmojis = [
+    '😀',
+    '😂',
+    '😍',
+    '👍',
+    '🙏',
+    '🔥',
+    '❤️',
+    '🎉',
+    '😎',
+    '🤔',
+    '😢',
+    '👏',
+  ];
+
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
   final _inputFocusNode = FocusNode();
 
   ChatProvider? _chatProvider;
   int _lastKnownMessageCount = 0;
+  bool _showEmojiPicker = false;
 
   @override
   void initState() {
@@ -95,6 +112,18 @@ class _ChatScreenState extends State<ChatScreen> {
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
     }
+  }
+
+  void _insertEmoji(String emoji) {
+    final text = _messageController.text;
+    final selection = _messageController.selection;
+    final start = selection.isValid ? selection.start : text.length;
+    final end = selection.isValid ? selection.end : text.length;
+    final updated = text.replaceRange(start, end, emoji);
+    _messageController.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: start + emoji.length),
+    );
   }
 
   @override
@@ -169,8 +198,8 @@ class _ChatScreenState extends State<ChatScreen> {
     final messages = chat.messages;
 
     return Scaffold(
-      backgroundColor: AppTheme.chatWallpaper,
       appBar: AppBar(
+        leadingWidth: 34,
         titleSpacing: 0,
         title: InkWell(
           onTap: _showContactDialog,
@@ -211,186 +240,282 @@ class _ChatScreenState extends State<ChatScreen> {
             ],
           ),
         ),
-      ),
-      body: Column(
-        children: [
-          if (chat.errorMessage != null)
-            MaterialBanner(
-              backgroundColor: const Color(0xFFFFEBEE),
-              content: Text(
-                chat.errorMessage!,
-                style: const TextStyle(color: Color(0xFFB71C1C), fontSize: 13),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    if (currentUserId > 0) {
-                      chat.openConversation(
-                        conversationId: widget.conversationId,
-                        currentUserId: currentUserId,
-                      );
-                    }
-                  },
-                  child: const Text('Recarregar'),
-                ),
-              ],
-            ),
-          Expanded(
-            child: chat.isLoading && messages.isEmpty
-                ? const Center(
-                    child: CircularProgressIndicator(color: AppTheme.primary),
-                  )
-                : messages.isEmpty
-                    ? Center(
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 32),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF8E1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Text(
-                            'Nenhuma mensagem ainda. Envie a primeira mensagem!',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              color: AppTheme.textSecondary,
-                            ),
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        itemCount: messages.length,
-                        itemBuilder: (context, index) {
-                          final MessageModel msg = messages[index];
-                          final showDateHeader = index == 0 ||
-                              _isDifferentDay(
-                                messages[index - 1].createdAt,
-                                msg.createdAt,
-                              );
-
-                          return Column(
-                            children: [
-                              if (showDateHeader)
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 8),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.9),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Text(
-                                      _formatDayLabel(msg.createdAt),
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppTheme.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              MessageBubble(
-                                message: msg,
-                                isMine: msg.senderId == currentUserId,
-                              ),
-                            ],
-                          );
-                        },
-                      ),
+        actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            onSelected: (value) {
+              if (value == 'info') {
+                _showContactDialog();
+              } else if (value == 'refresh' && currentUserId > 0) {
+                chat.openConversation(
+                  conversationId: widget.conversationId,
+                  currentUserId: currentUserId,
+                );
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'info', child: Text('Dados do contato')),
+              PopupMenuItem(value: 'refresh', child: Text('Atualizar conversa')),
+            ],
           ),
-          SafeArea(
-            top: false,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Focus(
-                      onKeyEvent: (_, event) {
-                        if (event is KeyDownEvent &&
-                            event.logicalKey == LogicalKeyboardKey.enter &&
-                            !HardwareKeyboard.instance.isShiftPressed) {
-                          _send();
-                          return KeyEventResult.handled;
-                        }
-                        return KeyEventResult.ignored;
-                      },
-                      child: TextField(
-                        controller: _messageController,
-                        focusNode: _inputFocusNode,
-                        minLines: 1,
-                        maxLines: 5,
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: InputDecoration(
-                          hintText: 'Digite uma mensagem...',
-                          filled: true,
-                          fillColor: Colors.white,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 11,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Material(
-                    color: AppTheme.primary,
-                    shape: const CircleBorder(),
-                    elevation: 2,
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: chat.isSending ? null : _send,
-                      child: SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Center(
-                          child: chat.isSending
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.send_rounded,
-                                  color: Colors.white,
-                                  size: 22,
-                                ),
-                        ),
-                      ),
-                    ),
+        ],
+      ),
+      body: ChatWallpaper(
+        child: Column(
+          children: [
+            if (chat.errorMessage != null)
+              MaterialBanner(
+                backgroundColor: const Color(0xFFFFEBEE),
+                content: Text(
+                  chat.errorMessage!,
+                  style: const TextStyle(color: Color(0xFFB71C1C), fontSize: 13),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      if (currentUserId > 0) {
+                        chat.openConversation(
+                          conversationId: widget.conversationId,
+                          currentUserId: currentUserId,
+                        );
+                      }
+                    },
+                    child: const Text('Recarregar'),
                   ),
                 ],
               ),
+            Expanded(
+              child: chat.isLoading && messages.isEmpty
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: AppTheme.primaryDark,
+                      ),
+                    )
+                  : messages.isEmpty
+                      ? Center(
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 28),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF3C4),
+                              borderRadius: BorderRadius.circular(10),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.06),
+                                  blurRadius: 2,
+                                ),
+                              ],
+                            ),
+                            child: const Text(
+                              'As mensagens são sincronizadas em tempo real. Envie um "Olá!" para começar.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFF54656F),
+                              ),
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          itemCount: messages.length,
+                          itemBuilder: (context, index) {
+                            final MessageModel msg = messages[index];
+                            final prev = index > 0 ? messages[index - 1] : null;
+                            final showDateHeader = prev == null ||
+                                _isDifferentDay(prev.createdAt, msg.createdAt);
+                            final isFirstInGroup = prev == null ||
+                                showDateHeader ||
+                                prev.senderId != msg.senderId;
+
+                            return Column(
+                              children: [
+                                if (showDateHeader)
+                                  Padding(
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 8),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF7F8FA),
+                                        borderRadius: BorderRadius.circular(8),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black
+                                                .withValues(alpha: 0.06),
+                                            blurRadius: 2,
+                                          ),
+                                        ],
+                                      ),
+                                      child: Text(
+                                        _formatDayLabel(msg.createdAt),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppTheme.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                MessageBubble(
+                                  message: msg,
+                                  isMine: msg.senderId == currentUserId,
+                                  isFirstInGroup: isFirstInGroup,
+                                ),
+                              ],
+                            );
+                          },
+                        ),
             ),
-          ),
-        ],
+            if (_showEmojiPicker)
+              Container(
+                color: const Color(0xFFF0F2F5),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: _quickEmojis
+                      .map(
+                        (e) => InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => _insertEmoji(e),
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Text(e, style: const TextStyle(fontSize: 22)),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(25),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 3,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            IconButton(
+                              tooltip: 'Emojis',
+                              icon: Icon(
+                                _showEmojiPicker
+                                    ? Icons.keyboard
+                                    : Icons.emoji_emotions_outlined,
+                                color: AppTheme.textSecondary,
+                              ),
+                              onPressed: () {
+                                setState(
+                                  () => _showEmojiPicker = !_showEmojiPicker,
+                                );
+                              },
+                            ),
+                            Expanded(
+                              child: Focus(
+                                onKeyEvent: (_, event) {
+                                  if (event is KeyDownEvent &&
+                                      event.logicalKey ==
+                                          LogicalKeyboardKey.enter &&
+                                      !HardwareKeyboard
+                                          .instance.isShiftPressed) {
+                                    _send();
+                                    return KeyEventResult.handled;
+                                  }
+                                  return KeyEventResult.ignored;
+                                },
+                                child: TextField(
+                                  controller: _messageController,
+                                  focusNode: _inputFocusNode,
+                                  minLines: 1,
+                                  maxLines: 5,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  onTap: () {
+                                    if (_showEmojiPicker) {
+                                      setState(() => _showEmojiPicker = false);
+                                    }
+                                  },
+                                  decoration: const InputDecoration(
+                                    hintText: 'Mensagem',
+                                    hintStyle: TextStyle(
+                                      color: AppTheme.textSecondary,
+                                    ),
+                                    filled: false,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    contentPadding: EdgeInsets.fromLTRB(
+                                      0,
+                                      12,
+                                      14,
+                                      12,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Material(
+                      color: AppTheme.primary,
+                      shape: const CircleBorder(),
+                      elevation: 2,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: chat.isSending ? null : _send,
+                        child: SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Center(
+                            child: chat.isSending
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.send_rounded,
+                                    color: Colors.white,
+                                    size: 22,
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

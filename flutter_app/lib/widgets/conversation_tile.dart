@@ -30,7 +30,7 @@ class ConversationTile extends StatelessWidget {
     if (diffDays == 1) {
       return 'Ontem';
     }
-    return DateFormat('dd/MM/yy').format(date);
+    return DateFormat('dd/MM/yyyy').format(date);
   }
 
   @override
@@ -43,13 +43,13 @@ class ConversationTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
         child: Row(
           children: [
             UserAvatar(
               name: other.name,
               photoUrl: other.profilePhoto,
-              radius: 26,
+              radius: 25,
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -64,7 +64,7 @@ class ConversationTile extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 16,
+                            fontSize: 16.5,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.textPrimary,
                           ),
@@ -78,22 +78,22 @@ class ConversationTile extends StatelessWidget {
                           fontWeight:
                               hasUnread ? FontWeight.w600 : FontWeight.w400,
                           color: hasUnread
-                              ? AppTheme.primary
+                              ? AppTheme.unreadGreen
                               : AppTheme.textSecondary,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 3),
                   Row(
                     children: [
                       if (sentByMe) ...[
-                        MessageStatusIcon(status: lastMsg.status, size: 16),
+                        MessageStatusIcon(status: lastMsg.status, size: 17),
                         const SizedBox(width: 4),
                       ],
                       Expanded(
                         child: Text(
-                          lastMsg?.message ?? 'Conversa iniciada. Diga oi!',
+                          lastMsg?.message ?? 'Toque para iniciar a conversa',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -109,13 +109,13 @@ class ConversationTile extends StatelessWidget {
                       if (hasUnread) ...[
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
+                          constraints: const BoxConstraints(minWidth: 21),
+                          height: 21,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: AppTheme.accent,
-                            borderRadius: BorderRadius.circular(12),
+                            color: AppTheme.unreadGreen,
+                            borderRadius: BorderRadius.circular(11),
                           ),
                           child: Text(
                             conversation.unreadCount > 99
@@ -123,7 +123,7 @@ class ConversationTile extends StatelessWidget {
                                 : conversation.unreadCount.toString(),
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 11,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),

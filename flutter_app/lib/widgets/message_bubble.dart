@@ -10,37 +10,45 @@ class MessageBubble extends StatelessWidget {
     super.key,
     required this.message,
     required this.isMine,
+    this.isFirstInGroup = true,
   });
 
   final MessageModel message;
   final bool isMine;
+  final bool isFirstInGroup;
 
   @override
   Widget build(BuildContext context) {
-    final maxWidth = MediaQuery.of(context).size.width * 0.75;
+    final maxWidth = MediaQuery.of(context).size.width * 0.76;
     final timeFormatted = DateFormat('HH:mm').format(message.createdAt);
 
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: maxWidth.clamp(220.0, 520.0),
+          maxWidth: maxWidth.clamp(190.0, 520.0),
+          minWidth: 82.0,
         ),
         child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          padding: const EdgeInsets.fromLTRB(12, 8, 10, 6),
+          margin: EdgeInsets.only(
+            left: isMine ? 48 : 10,
+            right: isMine ? 10 : 48,
+            top: isFirstInGroup ? 5 : 2,
+            bottom: 2,
+          ),
+          padding: const EdgeInsets.fromLTRB(11, 7, 9, 5),
           decoration: BoxDecoration(
             color: isMine ? AppTheme.sentBubble : AppTheme.receivedBubble,
             borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(14),
-              topRight: const Radius.circular(14),
-              bottomLeft: Radius.circular(isMine ? 14 : 3),
-              bottomRight: Radius.circular(isMine ? 3 : 14),
+              topLeft: Radius.circular(!isMine && isFirstInGroup ? 2 : 11),
+              topRight: Radius.circular(isMine && isFirstInGroup ? 2 : 11),
+              bottomLeft: const Radius.circular(11),
+              bottomRight: const Radius.circular(11),
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 3,
+                color: Colors.black.withValues(alpha: 0.08),
+                blurRadius: 2,
                 offset: const Offset(0, 1),
               ),
             ],
@@ -55,12 +63,12 @@ class MessageBubble extends StatelessWidget {
                   message.message,
                   style: const TextStyle(
                     fontSize: 15,
-                    height: 1.35,
+                    height: 1.32,
                     color: AppTheme.textPrimary,
                   ),
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -72,7 +80,7 @@ class MessageBubble extends StatelessWidget {
                     ),
                   ),
                   if (isMine) ...[
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 3),
                     MessageStatusIcon(status: message.status, size: 15),
                   ],
                 ],

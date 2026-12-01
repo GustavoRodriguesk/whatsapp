@@ -21,6 +21,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
   final _searchController = TextEditingController();
   Timer? _debounce;
   bool _openingChat = false;
+  bool _isSearching = false;
 
   @override
   void initState() {
@@ -80,6 +81,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
   void _showContactProfile(UserModel user) {
     showModalBottomSheet<void>(
       context: context,
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -92,7 +94,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
               UserAvatar(
                 name: user.name,
                 photoUrl: user.profilePhoto,
-                radius: 40,
+                radius: 42,
               ),
               const SizedBox(height: 14),
               Text(
@@ -126,7 +128,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   _startConversation(user);
                 },
                 icon: const Icon(Icons.chat_rounded),
-                label: const Text('Iniciar conversa'),
+                label: const Text('Enviar mensagem'),
               ),
             ],
           ),
@@ -141,40 +143,82 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Selecionar contato'),
+        title: _isSearching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                style: const TextStyle(color: Colors.white, fontSize: 16),
+                cursorColor: Colors.white,
+                decoration: const InputDecoration(
+                  hintText: 'Nome ou número...',
+                  hintStyle: TextStyle(color: Colors.white70),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                onChanged: _onQueryChanged,
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Selecionar contato',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    '${contacts.users.length} contatos',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ],
+              ),
+        actions: [
+          IconButton(
+            tooltip: _isSearching ? 'Fechar busca' : 'Pesquisar contato',
+            icon: Icon(_isSearching ? Icons.close : Icons.search),
+            onPressed: () {
+              setState(() {
+                _isSearching = !_isSearching;
+                if (!_isSearching) {
+                  _searchController.clear();
+                  contacts.loadAll();
+                }
+              });
+            },
+          ),
+          IconButton(
+            tooltip: 'Atualizar lista',
+            icon: const Icon(Icons.refresh),
+            onPressed: () => contacts.loadAll(),
+          ),
+        ],
       ),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            child: TextField(
-              controller: _searchController,
-              onChanged: _onQueryChanged,
-              decoration: InputDecoration(
-                hintText: 'Pesquisar por nome ou telefone...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() {});
-                          contacts.loadAll();
-                        },
-                      )
-                    : null,
+          if (_openingChat) const LinearProgressIndicator(minHeight: 2),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 6),
+            child: Text(
+              'Contatos no WhatsApp',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textSecondary,
               ),
             ),
           ),
-          const Divider(),
-          if (_openingChat) const LinearProgressIndicator(minHeight: 2),
           Expanded(
             child: Builder(
               builder: (context) {
                 if (contacts.isLoading) {
                   return const Center(
-                    child: CircularProgressIndicator(color: AppTheme.primary),
+                    child: CircularProgressIndicator(color: AppTheme.primaryDark),
                   );
                 }
 
@@ -203,7 +247,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                     child: Padding(
                       padding: EdgeInsets.all(24),
                       child: Text(
-                        'Nenhum usuário encontrado.\nPeça para outro usuário criar uma conta no outro computador.',
+                        'Nenhum contato encontrado.\nCrie outra conta no segundo computador para conversar.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: AppTheme.textSecondary),
                       ),
@@ -211,37 +255,43 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   );
                 }
 
-                return ListView.separated(
+                return ListView.builder(
                   itemCount: contacts.users.length,
-                  separatorBuilder: (_, _) => const Divider(indent: 76),
                   itemBuilder: (context, index) {
                     final user = contacts.users[index];
                     return ListTile(
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
-                        vertical: 6,
+                        vertical: 5,
                       ),
-                      leading: UserAvatar(
-                        name: user.name,
-                        photoUrl: user.profilePhoto,
-                        radius: 24,
+                      leading: GestureDetector(
+                        onTap: () => _showContactProfile(user),
+                        child: UserAvatar(
+                          name: user.name,
+                          photoUrl: user.profilePhoto,
+                          radius: 23,
+                        ),
                       ),
                       title: Text(
                         user.name,
                         style: const TextStyle(
+                          fontSize: 16,
                           fontWeight: FontWeight.w600,
                           color: AppTheme.textPrimary,
                         ),
                       ),
                       subtitle: Text(
                         user.phone,
-                        style: const TextStyle(color: AppTheme.textSecondary),
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          color: AppTheme.textSecondary,
+                        ),
                       ),
                       trailing: IconButton(
-                        tooltip: 'Ver perfil',
+                        tooltip: 'Dados do contato',
                         icon: const Icon(
                           Icons.info_outline,
-                          color: AppTheme.primary,
+                          color: AppTheme.primaryDark,
                         ),
                         onPressed: () => _showContactProfile(user),
                       ),

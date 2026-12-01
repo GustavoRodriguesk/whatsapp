@@ -81,7 +81,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Meu Perfil')),
+      appBar: AppBar(title: const Text('Perfil')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Center(
@@ -93,12 +93,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Center(
-                    child: UserAvatar(
-                      name: _nameController.text.isNotEmpty
-                          ? _nameController.text
-                          : user.name,
-                      photoUrl: _photoController.text.trim(),
-                      radius: 48,
+                    child: Stack(
+                      children: [
+                        UserAvatar(
+                          name: _nameController.text.isNotEmpty
+                              ? _nameController.text
+                              : user.name,
+                          photoUrl: _photoController.text.trim(),
+                          radius: 56,
+                        ),
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: const BoxDecoration(
+                              color: AppTheme.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.camera_alt_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -116,6 +137,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
                       labelText: 'Nome',
+                      helperText:
+                          'Esse é o nome visível para seus contatos do WhatsApp.',
                       prefixIcon: Icon(Icons.person_outline),
                     ),
                     validator: (v) {
@@ -125,7 +148,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   TextFormField(
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
@@ -141,7 +164,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   TextFormField(
                     controller: _photoController,
                     onChanged: (_) => setState(() {}),
@@ -151,10 +174,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       prefixIcon: Icon(Icons.image_outlined),
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 24),
                   ElevatedButton.icon(
                     onPressed: auth.isLoading ? null : _save,
-                    icon: const Icon(Icons.save_outlined),
+                    icon: const Icon(Icons.check),
                     label: auth.isLoading
                         ? const SizedBox(
                             width: 20,
@@ -164,7 +187,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Salvar alterações'),
+                        : const Text('Salvar perfil'),
                   ),
                   const SizedBox(height: 16),
                   OutlinedButton.icon(
@@ -173,12 +196,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       side: const BorderSide(color: Color(0xFFD32F2F)),
                       minimumSize: const Size.fromHeight(48),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(24),
                       ),
                     ),
                     onPressed: auth.isLoading ? null : _logout,
                     icon: const Icon(Icons.logout),
-                    label: const Text('Sair da conta'),
+                    label: const Text('Desconectar conta'),
                   ),
                 ],
               ),

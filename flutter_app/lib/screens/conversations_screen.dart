@@ -22,6 +22,7 @@ class ConversationsScreen extends StatefulWidget {
 class _ConversationsScreenState extends State<ConversationsScreen> {
   final _searchController = TextEditingController();
   bool _isSearching = false;
+  bool _onlyUnread = false;
   String _searchQuery = '';
   ConversationsProvider? _conversationsProvider;
 
@@ -60,6 +61,17 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     }
   }
 
+  Future<void> _openContacts() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const ContactsScreen()),
+    );
+    if (mounted) {
+      await context.read<ConversationsProvider>().loadConversations(
+            showLoader: false,
+          );
+    }
+  }
+
   Future<void> _logout() async {
     final auth = context.read<AuthProvider>();
     context.read<ConversationsProvider>().clear();
@@ -83,14 +95,19 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     }
 
     final allConversations = convProvider.conversations;
-    final filtered = _searchQuery.isEmpty
-        ? allConversations
-        : allConversations.where((c) {
-            final q = _searchQuery.toLowerCase();
-            return c.otherUser.name.toLowerCase().contains(q) ||
-                c.otherUser.phone.toLowerCase().contains(q) ||
-                (c.lastMessage?.message.toLowerCase().contains(q) ?? false);
-          }).toList();
+    final totalUnread = allConversations.fold<int>(
+      0,
+      (sum, c) => sum + (c.unreadCount > 0 ? 1 : 0),
+    );
+
+    final filtered = allConversations.where((c) {
+      if (_onlyUnread && c.unreadCount == 0) return false;
+      if (_searchQuery.isEmpty) return true;
+      final q = _searchQuery.toLowerCase();
+      return c.otherUser.name.toLowerCase().contains(q) ||
+          c.otherUser.phone.toLowerCase().contains(q) ||
+          (c.lastMessage?.message.toLowerCase().contains(q) ?? false);
+    }).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -98,10 +115,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
-                style: const TextStyle(color: Colors.white),
+                style: const TextStyle(color: Colors.white, fontSize: 16),
                 cursorColor: Colors.white,
                 decoration: const InputDecoration(
-                  hintText: 'Filtrar conversas...',
+                  hintText: 'Pesquisar...',
                   hintStyle: TextStyle(color: Colors.white70),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
@@ -111,10 +128,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 ),
                 onChanged: (v) => setState(() => _searchQuery = v.trim()),
               )
-            : const Text('VerdeChat'),
+            : const Text('WhatsApp'),
         actions: [
           IconButton(
-            tooltip: _isSearching ? 'Fechar busca' : 'Filtrar conversas',
+            tooltip: _isSearching ? 'Fechar busca' : 'Pesquisar',
             icon: Icon(_isSearching ? Icons.close : Icons.search),
             onPressed: () {
               setState(() {
@@ -127,8 +144,11 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             },
           ),
           PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
             onSelected: (value) async {
               switch (value) {
+                case 'contacts':
+                  await _openContacts();
                 case 'profile':
                   await Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -147,138 +167,239 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             },
             itemBuilder: (_) => const [
               PopupMenuItem(
+                value: 'contacts',
+                child: Text('Nova conversa'),
+              ),
+              PopupMenuItem(
                 value: 'profile',
-                child: ListTile(
-                  dense: true,
-                  leading: Icon(Icons.person_outline),
-                  title: Text('Meu Perfil'),
-                ),
+                child: Text('Perfil'),
               ),
               PopupMenuItem(
                 value: 'settings',
-                child: ListTile(
-                  dense: true,
-                  leading: Icon(Icons.settings_outlined),
-                  title: Text('Configurações'),
-                ),
+                child: Text('Configurações'),
               ),
               PopupMenuDivider(),
               PopupMenuItem(
                 value: 'logout',
-                child: ListTile(
-                  dense: true,
-                  leading: Icon(Icons.logout, color: Color(0xFFD32F2F)),
-                  title: Text(
-                    'Sair',
-                    style: TextStyle(color: Color(0xFFD32F2F)),
-                  ),
+                child: Text(
+                  'Sair',
+                  style: TextStyle(color: Color(0xFFD32F2F)),
                 ),
               ),
             ],
           ),
         ],
       ),
-      body: RefreshIndicator(
-        color: AppTheme.primary,
-        onRefresh: () => convProvider.loadConversations(showLoader: false),
-        child: Builder(
-          builder: (context) {
-            if (convProvider.isLoading && allConversations.isEmpty) {
-              return const Center(
-                child: CircularProgressIndicator(color: AppTheme.primary),
-              );
-            }
+      body: Column(
+        children: [
+          // Chips de filtro estilo WhatsApp
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+            child: Row(
+              children: [
+                _FilterChip(
+                  label: 'Todas',
+                  selected: !_onlyUnread,
+                  onTap: () => setState(() => _onlyUnread = false),
+                ),
+                const SizedBox(width: 8),
+                _FilterChip(
+                  label: totalUnread > 0 ? 'Não lidas ($totalUnread)' : 'Não lidas',
+                  selected: _onlyUnread,
+                  onTap: () => setState(() => _onlyUnread = true),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              color: AppTheme.primaryDark,
+              onRefresh: () => convProvider.loadConversations(showLoader: false),
+              child: Builder(
+                builder: (context) {
+                  if (convProvider.isLoading && allConversations.isEmpty) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: AppTheme.primaryDark,
+                      ),
+                    );
+                  }
 
-            if (convProvider.errorMessage != null && allConversations.isEmpty) {
-              return ListView(
-                children: [
-                  const SizedBox(height: 90),
-                  Icon(
-                    Icons.cloud_off_rounded,
-                    size: 56,
-                    color: Colors.grey.shade400,
-                  ),
-                  const SizedBox(height: 14),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: Text(
-                      convProvider.errorMessage!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppTheme.textSecondary),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Center(
-                    child: TextButton.icon(
-                      onPressed: () => convProvider.loadConversations(),
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Tentar novamente'),
-                    ),
-                  ),
-                ],
-              );
-            }
+                  if (convProvider.errorMessage != null &&
+                      allConversations.isEmpty) {
+                    return ListView(
+                      children: [
+                        const SizedBox(height: 90),
+                        Icon(
+                          Icons.cloud_off_rounded,
+                          size: 56,
+                          color: Colors.grey.shade400,
+                        ),
+                        const SizedBox(height: 14),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          child: Text(
+                            convProvider.errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: AppTheme.textSecondary),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Center(
+                          child: TextButton.icon(
+                            onPressed: () => convProvider.loadConversations(),
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Tentar novamente'),
+                          ),
+                        ),
+                      ],
+                    );
+                  }
 
-            if (filtered.isEmpty) {
-              return ListView(
-                children: [
-                  const SizedBox(height: 100),
-                  Icon(
-                    Icons.chat_bubble_outline_rounded,
-                    size: 64,
-                    color: Colors.grey.shade400,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    _searchQuery.isEmpty
-                        ? 'Nenhuma conversa ainda'
-                        : 'Nenhuma conversa encontrada para "$_searchQuery"',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 32),
-                    child: Text(
-                      'Toque no botão verde abaixo para pesquisar contatos e iniciar uma conversa.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: AppTheme.textSecondary),
-                    ),
-                  ),
-                ],
-              );
-            }
+                  if (filtered.isEmpty) {
+                    return ListView(
+                      children: [
+                        const SizedBox(height: 100),
+                        Icon(
+                          Icons.chat_outlined,
+                          size: 62,
+                          color: Colors.grey.shade400,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          _onlyUnread
+                              ? 'Nenhuma mensagem não lida'
+                              : _searchQuery.isEmpty
+                                  ? 'Comece a conversar no WhatsApp'
+                                  : 'Nenhuma conversa encontrada',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 32),
+                          child: Text(
+                            'Toque no ícone de nova mensagem abaixo para procurar seus contatos.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AppTheme.textSecondary),
+                          ),
+                        ),
+                      ],
+                    );
+                  }
 
-            return ListView.separated(
-              itemCount: filtered.length,
-              separatorBuilder: (_, _) => const Divider(indent: 76),
-              itemBuilder: (context, index) {
-                final conv = filtered[index];
-                return ConversationTile(
-                  conversation: conv,
-                  currentUserId: currentUser.id,
-                  onTap: () => _openChat(conv),
-                );
-              },
-            );
-          },
-        ),
+                  return ListView.builder(
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) {
+                      final conv = filtered[index];
+                      return ConversationTile(
+                        conversation: conv,
+                        currentUserId: currentUser.id,
+                        onTap: () => _openChat(conv),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
         tooltip: 'Nova conversa',
-        onPressed: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const ContactsScreen()),
-          );
-          if (mounted) {
-            await convProvider.loadConversations(showLoader: false);
+        onPressed: _openContacts,
+        child: const Icon(Icons.add_comment_rounded),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: 0,
+        onDestinationSelected: (index) async {
+          switch (index) {
+            case 0:
+              break;
+            case 1:
+              await _openContacts();
+            case 2:
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
+              );
+            case 3:
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+              );
           }
         },
-        child: const Icon(Icons.chat_rounded),
+        destinations: [
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: totalUnread > 0,
+              backgroundColor: AppTheme.unreadGreen,
+              label: Text('$totalUnread'),
+              child: const Icon(Icons.chat_outlined),
+            ),
+            selectedIcon: Badge(
+              isLabelVisible: totalUnread > 0,
+              backgroundColor: AppTheme.unreadGreen,
+              label: Text('$totalUnread'),
+              child: const Icon(Icons.chat),
+            ),
+            label: 'Conversas',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.people_outline),
+            selectedIcon: Icon(Icons.people),
+            label: 'Contatos',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Perfil',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings),
+            label: 'Configurações',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFD8FDD2) : AppTheme.surfaceSoft,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: selected ? const Color(0xFF0A5E36) : AppTheme.textSecondary,
+          ),
+        ),
       ),
     );
   }

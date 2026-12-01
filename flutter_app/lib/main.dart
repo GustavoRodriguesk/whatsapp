@@ -85,7 +85,7 @@ class VerdeChatApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp(
-        title: 'VerdeChat',
+        title: 'WhatsApp',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         home: const SplashScreen(),

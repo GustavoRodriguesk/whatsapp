@@ -47,27 +47,38 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.lightBackground,
-      body: Center(
+      backgroundColor: Colors.white,
+      body: SafeArea(
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            const AppBrandLogo(size: 86, showTitle: true),
-            const SizedBox(height: 10),
-            const Text(
-              'Mensagens instantâneas em tempo real',
-              style: TextStyle(
-                color: AppTheme.textSecondary,
-                fontSize: 14,
-              ),
+            const Spacer(),
+            const Center(
+              child: AppBrandLogo(size: 86, showTitle: false),
             ),
-            const SizedBox(height: 32),
-            const SizedBox(
-              width: 28,
-              height: 28,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.8,
-                color: AppTheme.primary,
+            const Spacer(),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 32),
+              child: Column(
+                children: [
+                  SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: AppTheme.accent,
+                    ),
+                  ),
+                  SizedBox(height: 20),
+                  Text(
+                    'WhatsApp',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.primaryDark,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
